@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DetailPRO — CRM для детейлинг-студии</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Telegram WebApp SDK (безопасно подключается, работает и без Telegram) -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: '#0b0e14',
+                        surface: '#141923',
+                        surfaceLight: '#1c2331',
+                        accent: '#3b82f6',
+                        accentGlow: '#60a5fa',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Базовые стили и скроллбары */
+        body {
+            background-color: #0b0e14;
+            color: #e2e8f0;
+            font-family: 'Inter', system-ui, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+        /* Скрываем полосу прокрутки у горизонтальных фильтров */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Стилизация нативных инпутов даты/времени в тёмной теме */
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: invert(0.8);
+            cursor: pointer;
+        }
+
+        /* Плавные переходы вкладок */
+        .tab-panel { display: none; animation: fadeIn 0.2s ease-out; }
+        .tab-panel.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-24 md:pb-10">
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ (HEADER) -->
+    <header class="sticky top-0 z-40 bg-[#0b0e14]/90 backdrop-blur-md border-b border-slate-800/80">
+        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+            <!-- Логотип -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold tracking-tight text-white leading-none">Detail<span class="text-blue-400">PRO</span></h1>
+                    <p class="text-[11px] text-slate-400 mt-0.5">CRM детейлинг-студии</p>
+                </div>
+            </div>
+
+            <!-- Десктопная навигация -->
+            <nav class="hidden md:flex items-center bg-[#141923] p-1 rounded-xl border border-slate-800">
+                <button onclick="switchTab('orders')" data-nav="orders" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+                    <i data-lucide="clipboard-list" class="w-4 h-4"></i> Записи
+                </button>
+                <button onclick="switchTab('add')" data-nav="add" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i> Добавить
+                </button>
+                <button onclick="switchTab('finance')" data-nav="finance" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+                    <i data-lucide="wallet" class="w-4 h-4"></i> Касса и прибыль
+                </button>
+                <button onclick="switchTab('history')" data-nav="history" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+                    <i data-lucide="car" class="w-4 h-4"></i> История авто
+                </button>
+            </nav>
+
+            <!-- Настройки валюты -->
+            <div class="flex items-center gap-2">
+                <div class="flex bg-[#141923] rounded-xl p-1 border border-slate-800" title="Выбор валюты">
+                    <button onclick="setCurrency('₸')" data-curr="₸" class="curr-btn px-2 py-1 text-xs font-semibold rounded-lg transition-colors">₸</button>
+                    <button onclick="setCurrency('₽')" data-curr="₽" class="curr-btn px-2 py-1 text-xs font-semibold rounded-lg transition-colors">₽</button>
+                    <button onclick="setCurrency('$')" data-curr="$" class="curr-btn px-2 py-1 text-xs font-semibold rounded-lg transition-colors">$</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
+    <main class="max-w-6xl mx-auto px-4 pt-5">
+
+        <!-- ==================== ВКЛАДКА 1: ЗАПИСИ / ЗАКАЗЫ ==================== -->
+        <section id="tab-orders" class="tab-panel active">
+            <!-- Строка поиска и быстрая кнопка добавления -->
+            <div class="flex flex-col sm:flex-row gap-3 mb-4">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchOrders" oninput="renderOrders()" placeholder="Поиск по авто, госномеру, клиенту или услуге..."
+                        class="w-full bg-[#141923] border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors">
+                </div>
+                <button onclick="openNewOrderForm()" class="bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white font-medium text-sm px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Новая запись
+                </button>
+            </div>
+
+            <!-- Фильтры по статусу -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-4" id="statusFilters">
+                <!-- Генерируется JS -->
+            </div>
+
+            <!-- Мини-сводка по текущему списку -->
+            <div id="ordersSummaryBar" class="grid grid-cols-3 gap-2 sm:gap-3 mb-5">
+                <!-- Генерируется JS -->
+            </div>
+
+            <!-- Сетка карточек заказов -->
+            <div id="ordersList" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Генерируется JS -->
+            </div>
+        </section>
+
+        <!-- ==================== ВКЛАДКА 2: ДОБАВИТЬ / РЕДАКТИРОВАТЬ ЗАПИСЬ ==================== -->
+        <section id="tab-add" class="tab-panel">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 id="formTitle" class="text-xl font-bold text-white">Новая запись на детейлинг</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Выберите услуги — цена, себестоимость и прибыль посчитаются автоматически</p>
+                </div>
+                <button type="button" onclick="resetOrderForm()" class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg bg-[#141923] border border-slate-800 transition-colors">
+                    Сбросить
+                </button>
+            </div>
+
+            <form id="orderForm" onsubmit="saveOrder(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <input type="hidden" id="editOrderId" value="">
+
+                <!-- Левая часть формы (2 колонки) -->
+                <div class="lg:col-span-2 space-y-5">
+                    <!-- Блок: Дата, время, клиент и авто -->
+                    <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-4 sm:p-5 space-y-4">
+                        <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                            <i data-lucide="calendar-clock" class="w-4 h-4 text-blue-400"></i> Данные о заезде и автомобиле
+                        </h3>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Дата заезда *</label>
+                                <input type="date" id="fDate" required class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Время *</label>
+                                <input type="time" id="fTime" required class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Автомобиль (марка/модель) *</label>
+                                <input type="text" id="fCar" required placeholder="Напр. BMW X5 G05" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Госномер *</label>
+                                <input type="text" id="fPlate" required placeholder="Напр. 777 ABC 16" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white uppercase placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Имя клиента *</label>
+                                <input type="text" id="fClient" required placeholder="Напр. Арман" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Телефон *</label>
+                                <input type="tel" id="fPhone" required placeholder="+7 777 123 45 67" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Блок: Мультивыбор услуг -->
+                    <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-4 sm:p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                                <i data-lucide="layers" class="w-4 h-4 text-blue-400"></i> Услуги детейлинга
+                            </h3>
+                            <span class="text-xs text-slate-400">Нажмите для выбора</span>
+                        </div>
+
+                        <!-- Сетка пресетных услуг -->
+                        <div id="servicePresetsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <!-- Генерируется JS -->
+                        </div>
+
+                        <!-- Добавить свою услугу вручную -->
+                        <div class="pt-3 border-t border-slate-800">
+                            <p class="text-xs text-slate-400 mb-2">Добавить свою услугу вручную:</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                <input type="text" id="customSrvName" placeholder="Название услуги" class="sm:col-span-5 bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                                <input type="number" id="customSrvPrice" placeholder="Цена" min="0" class="sm:col-span-3 bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                                <input type="number" id="customSrvCost" placeholder="Себест." min="0" class="sm:col-span-2 bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                                <button type="button" onclick="addCustomService()" class="sm:col-span-2 bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium py-2 rounded-xl transition-colors">
+                                    + Добавить
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Выбранные услуги -->
+                        <div id="selectedServicesList" class="flex flex-wrap gap-2 pt-1"></div>
+                    </div>
+
+                    <!-- Блок: Мастер, предоплата и комментарий -->
+                    <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-4 sm:p-5 space-y-4">
+                        <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                            <i data-lucide="user-check" class="w-4 h-4 text-blue-400"></i> Исполнитель и детали
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Мастер</label>
+                                <input type="text" id="fMaster" placeholder="Напр. Тимур" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Доля мастера (%)</label>
+                                <input type="number" id="fMasterPct" value="30" min="0" max="100" oninput="recalcFormTotals()" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Статус</label>
+                                <select id="fStatus" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                                    <option value="Записан">Записан</option>
+                                    <option value="В работе">В работе</option>
+                                    <option value="Сушка">Сушка</option>
+                                    <option value="Готово">Готово</option>
+                                    <option value="Выдан">Выдан</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Комментарий (состояние ЛКП, сколы, пожелания)</label>
+                            <textarea id="fComment" rows="2" placeholder="Дополнительные заметки..." class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Правая колонка: Финансовый калькулятор в реальном времени -->
+                <div class="lg:col-span-1">
+                    <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-5 sticky top-20 space-y-4">
+                        <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <i data-lucide="calculator" class="w-4 h-4 text-emerald-400"></i> Расчёт экономики заказа
+                        </h3>
+
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Итоговая цена (можно править)</label>
+                                <input type="number" id="fPrice" value="0" min="0" oninput="recalcFormTotals()" class="w-full bg-[#0b0e14] border border-slate-700 rounded-xl px-3 py-2.5 text-base font-bold text-white focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Себестоимость расходников</label>
+                                <input type="number" id="fCost" value="0" min="0" oninput="recalcFormTotals()" class="w-full bg-[#0b0e14] border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-medium text-amber-300 focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Предоплата получена</label>
+                                <input type="number" id="fPrepay" value="0" min="0" oninput="recalcFormTotals()" class="w-full bg-[#0b0e14] border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                            </div>
+                        </div>
+
+                        <!-- Автоматический итог -->
+                        <div class="bg-[#0b0e14] rounded-xl p-4 space-y-2.5 border border-slate-800/80 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Выручка:</span>
+                                <span id="calcRevenue" class="font-semibold text-white">0 ₸</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Расходники:</span>
+                                <span id="calcCost" class="font-medium text-amber-400">-0 ₸</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Выплата мастеру (<span id="calcPctLabel">30</span>%):</span>
+                                <span id="calcMasterPay" class="font-medium text-rose-400">-0 ₸</span>
+                            </div>
+                            <div class="border-t border-slate-800 pt-2.5 flex justify-between items-center">
+                                <span class="text-slate-200 font-medium">Чистая прибыль студии:</span>
+                                <span id="calcNetProfit" class="text-lg font-extrabold text-emerald-400">0 ₸</span>
+                            </div>
+                            <div class="flex justify-between text-xs pt-1">
+                                <span class="text-slate-500">Остаток к оплате клиентом:</span>
+                                <span id="calcDebt" class="text-slate-300 font-medium">0 ₸</span>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="saveOrderBtn" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.98] text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i> Сохранить запись
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- ==================== ВКЛАДКА 3: КАССА И ПРИБЫЛЬ ==================== -->
+        <section id="tab-finance" class="tab-panel space-y-5">
+            <!-- Шапка с выбором периода и экспортом CSV -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex bg-[#141923] p-1 rounded-xl border border-slate-800 overflow-x-auto no-scrollbar" id="periodFilters">
+                    <button onclick="setFinancePeriod('today')" data-period="today" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors">Сегодня</button>
+                    <button onclick="setFinancePeriod('week')" data-period="week" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors">Неделя</button>
+                    <button onclick="setFinancePeriod('month')" data-period="month" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors">Месяц</button>
+                    <button onclick="setFinancePeriod('all')" data-period="all" class="period-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors">Всё время</button>
+                </div>
+
+                <button onclick="exportToCSV()" class="bg-[#141923] hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-medium px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition-colors">
+                    <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i> Экспорт заказов в CSV
+                </button>
+            </div>
+
+            <!-- KPI Карточки -->
+            <div id="kpiGrid" class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                <!-- Генерируется JS -->
+            </div>
+
+            <!-- Визуальная диаграмма доходов и расходов -->
+            <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-5">
+                <h3 class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-blue-400"></i> Структура выручки и расходов
+                </h3>
+                <div id="financeChart" class="space-y-4">
+                    <!-- Генерируется JS -->
+                </div>
+            </div>
+
+            <!-- Дополнительные расходы студии -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <div class="lg:col-span-1 bg-[#141923] border border-slate-800/80 rounded-2xl p-5">
+                    <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                        <i data-lucide="minus-circle" class="w-4 h-4 text-rose-400"></i> Добавить расход студии
+                    </h3>
+                    <form onsubmit="addExpense(event)" class="space-y-3">
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Дата</label>
+                            <input type="date" id="expDate" required class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Категория</label>
+                            <select id="expCat" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500">
+                                <option value="Аренда бокса">Аренда бокса</option>
+                                <option value="Закупка химии">Закупка химии</option>
+                                <option value="Реклама / Таргет">Реклама / Таргет</option>
+                                <option value="Коммунальные">Коммунальные</option>
+                                <option value="Инструмент / Оборудование">Инструмент / Оборудование</option>
+                                <option value="Прочее">Прочее</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Сумма</label>
+                            <input type="number" id="expAmount" required min="1" placeholder="Напр. 25000" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Комментарий</label>
+                            <input type="text" id="expNote" placeholder="Напр. Шампунь Koch Chemie" class="w-full bg-[#0b0e14] border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500">
+                        </div>
+                        <button type="submit" class="w-full bg-rose-600/90 hover:bg-rose-500 text-white text-sm font-medium py-2.5 rounded-xl transition-colors">
+                            Записать расход
+                        </button>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-2 bg-[#141923] border border-slate-800/80 rounded-2xl p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-semibold text-white">Журнал доп. расходов за период</h3>
+                        <span id="expensesTotalBadge" class="text-xs font-semibold text-rose-400 bg-rose-500/10 px-2.5 py-1 rounded-lg">0 ₸</span>
+                    </div>
+                    <div id="expensesList" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                        <!-- Генерируется JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ВКЛАДКА 4: ИСТОРИЯ АВТО ==================== -->
+        <section id="tab-history" class="tab-panel space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-bold text-white">История автомобилей</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">База клиентов и всех прошлых визитов, сгруппированная по госномеру</p>
+                </div>
+                <div class="relative w-full sm:w-72">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchHistory" oninput="renderHistory()" placeholder="Поиск по номеру или авто..."
+                        class="w-full bg-[#141923] border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+            </div>
+
+            <div id="historyList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Генерируется JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- НИЖНЯЯ НАВИГАЦИЯ ДЛЯ МОБИЛЬНЫХ / TELEGRAM MINI APP -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#141923]/95 backdrop-blur-md border-t border-slate-800 px-2 py-1.5 flex items-center justify-around">
+        <button onclick="switchTab('orders')" data-nav="orders" class="mob-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium">
+            <i data-lucide="clipboard-list" class="w-5 h-5"></i> Записи
+        </button>
+        <button onclick="switchTab('add')" data-nav="add" class="mob-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium">
+            <i data-lucide="plus-circle" class="w-5 h-5"></i> Добавить
+        </button>
+        <button onclick="switchTab('finance')" data-nav="finance" class="mob-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium">
+            <i data-lucide="wallet" class="w-5 h-5"></i> Касса
+        </button>
+        <button onclick="switchTab('history')" data-nav="history" class="mob-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium">
+            <i data-lucide="car" class="w-5 h-5"></i> Авто
+        </button>
+    </nav>
+
+    <!-- ТОСТ-УВЕДОМЛЕНИЕ -->
+    <div id="toast" class="fixed top-20 right-4 z-[60] bg-emerald-600 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-[-10px] flex items-center gap-2">
+        <i data-lucide="check" class="w-4 h-4"></i>
+        <span id="toastText">Сохранено</span>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ УДАЛЕНИЯ -->
+    <div id="confirmModal" class="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-[#141923] border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-rose-500/15 flex items-center justify-center text-rose-400">
+                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h4 class="text-white font-semibold">Удалить запись?</h4>
+                    <p id="confirmModalText" class="text-xs text-slate-400 mt-0.5">Это действие нельзя отменить.</p>
+                </div>
+            </div>
+            <div class="flex gap-2 justify-end">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors">Отмена</button>
+                <button id="confirmDeleteBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-500 text-white transition-colors">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT ЛОГИКА ==================== -->
+    <script>
+        // --- 1. ИНИЦИАЛИЗАЦИЯ TELEGRAM MINI APP ---
+        if (window.Telegram && window.Telegram.WebApp) {
+            try {
+                window.Telegram.WebApp.ready();
+                window.Telegram.WebApp.expand();
+                window.Telegram.WebApp.setHeaderColor('#0b0e14');
+                window.Telegram.WebApp.setBackgroundColor('#0b0e14');
+            } catch (e) {}
+        }
+
+        // --- 2. КОНСТАНТЫ И ПРЕСЕТЫ УСЛУГ ---
+        const STORAGE_KEYS = {
+            orders: 'detailpro_orders_v1',
+            expenses: 'detailpro_expenses_v1',
+            currency: 'detailpro_currency_v1'
+        };
+
+        const STATUSES = ['Записан', 'В работе', 'Сушка', 'Готово', 'Выдан'];
+
+        const STATUS_STYLES = {
+            'Записан': 'bg-slate-700/60 text-slate-200 border-slate-600',
+            'В работе': 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+            'Сушка': 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+            'Готово': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+            'Выдан': 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+        };
+
+        // Популярные услуги детейлинга с ценами и себестоимостью (в ₸)
+        const SERVICE_PRESETS = [
+            { name: 'Полировка кузова', price: 85000, cost: 12000 },
+            { name: 'Керамика 2 слоя', price: 110000, cost: 28000 },
+            { name: 'Химчистка салона', price: 55000, cost: 8000 },
+            { name: 'Антихром', price: 45000, cost: 11000 },
+            { name: 'Оклейка зоны риска плёнкой', price: 195000, cost: 72000 },
+            { name: 'Полировка фар', price: 18000, cost: 2500 },
+            { name: 'Жидкое стекло', price: 60000, cost: 14000 }
+        ];
+
+        // --- 3. СОСТОЯНИЕ ПРИЛОЖЕНИЯ ---
+        let state = {
+            orders: [],
+            expenses: [],
+            currency: '₸',
+            currentTab: 'orders',
+            statusFilter: 'Все',
+            financePeriod: 'month',
+            selectedServices: [] // массив объектов { name, price, cost }
+        };
+
+        let pendingDeleteAction = null;
+
+        // Хелпер получения даты в формате YYYY-MM-DD
+        function getDateStr(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // Предзаполненные реалистичные данные
+        function getInitialOrders() {
+            return [
+                {
+                    id: 'ord-1001',
+                    date: getDateStr(0),
+                    time: '10:00',
+                    car: 'BMW X5 G05',
+                    plate: '777 KZA 16',
+                    client: 'Арман',
+                    phone: '+7 777 451 20 10',
+                    services: [
+                        { name: 'Полировка кузова', price: 85000, cost: 12000 },
+                        { name: 'Керамика 2 слоя', price: 110000, cost: 28000 }
+                    ],
+                    price: 195000,
+                    cost: 40000,
+                    master: 'Тимур',
+                    masterPct: 30,
+                    prepay: 50000,
+                    status: 'В работе',
+                    comment: 'Тёмно-синий кузов, мелкие царапины после мойки на капоте и дверях.'
+                },
+                {
+                    id: 'ord-1002',
+                    date: getDateStr(0),
+                    time: '13:30',
+                    car: 'Mercedes-Benz E-Class',
+                    plate: '015 MRD 16',
+                    client: 'Динара',
+                    phone: '+7 701 882 34 55',
+                    services: [
+                        { name: 'Химчистка салона', price: 55000, cost: 8000 },
+                        { name: 'Полировка фар', price: 18000, cost: 2500 }
+                    ],
+                    price: 73000,
+                    cost: 10500,
+                    master: 'Руслан',
+                    masterPct: 30,
+                    prepay: 0,
+                    status: 'Сушка',
+                    comment: 'Светлая кожа, аккуратно прочистить швы и обработать кондиционером.'
+                },
+                {
+                    id: 'ord-1003',
+                    date: getDateStr(-2),
+                    time: '09:30',
+                    car: 'Lexus LX 570',
+                    plate: '570 LUX 16',
+                    client: 'Даулет',
+                    phone: '+7 705 900 11 22',
+                    services: [
+                        { name: 'Оклейка зоны риска плёнкой', price: 195000, cost: 72000 },
+                        { name: 'Антихром', price: 45000, cost: 11000 }
+                    ],
+                    price: 240000,
+                    cost: 83000,
+                    master: 'Тимур',
+                    masterPct: 30,
+                    prepay: 100000,
+                    status: 'Выдан',
+                    comment: 'Бронеплёнка 200 мкм на бампер, капот, крылья, зеркала и зоны под ручками.'
+                },
+                {
+                    id: 'ord-1004',
+                    date: getDateStr(1),
+                    time: '11:00',
+                    car: 'Toyota Camry 70',
+                    plate: '321 TYA 16',
+                    client: 'Максим',
+                    phone: '+7 771 334 98 76',
+                    services: [
+                        { name: 'Жидкое стекло', price: 60000, cost: 14000 },
+                        { name: 'Полировка фар', price: 18000, cost: 2500 }
+                    ],
+                    price: 78000,
+                    cost: 16500,
+                    master: 'Руслан',
+                    masterPct: 30,
+                    prepay: 20000,
+                    status: 'Записан',
+                    comment: 'Клиент просил отдать до 19:00.'
+                }
+            ];
+        }
+
+        function getInitialExpenses() {
+            return [
+                {
+                    id: 'exp-1',
+                    date: getDateStr(-3),
+                    category: 'Закупка химии',
+                    amount: 34000,
+                    note: 'Пасты Koch Chemie, микрофибры, скотч'
+                },
+                {
+                    id: 'exp-2',
+                    date: getDateStr(-1),
+                    category: 'Реклама / Таргет',
+                    amount: 20000,
+                    note: 'Продвижение Reels в Instagram'
+                }
+            ];
+        }
+
+        // --- 4. ЗАГРУЗКА И СОХРАНЕНИЕ В LOCALSTORAGE ---
+        function loadData() {
+            try {
+                const savedOrders = localStorage.getItem(STORAGE_KEYS.orders);
+                state.orders = savedOrders ? JSON.parse(savedOrders) : getInitialOrders();
+
+                const savedExpenses = localStorage.getItem(STORAGE_KEYS.expenses);
+                state.expenses = savedExpenses ? JSON.parse(savedExpenses) : getInitialExpenses();
+
+                const savedCurr = localStorage.getItem(STORAGE_KEYS.currency);
+                if (savedCurr) state.currency = savedCurr;
+            } catch (e) {
+                state.orders = getInitialOrders();
+                state.expenses = getInitialExpenses();
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(state.orders));
+            localStorage.setItem(STORAGE_KEYS.expenses, JSON.stringify(state.expenses));
+            localStorage.setItem(STORAGE_KEYS.currency, state.currency);
+        }
+
+        // --- 5. ФОРМАТИРОВАНИЕ ДЕНЕГ И ДАТЫ ---
+        function formatMoney(num) {
+            const val = Math.round(Number(num) || 0);
+            const formatted = val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+            return `${formatted} ${state.currency}`;
+        }
+
+        function formatDateRu(dateStr) {
+            if (!dateStr) return '';
+            const [y, m, d] = dateStr.split('-');
+            if (!y || !m || !d) return dateStr;
+            return `${d}.${m}.${y}`;
+        }
+
+        function calcOrderEconomics(order) {
+            const price = Number(order.price) || 0;
+            const cost = Number(order.cost) || 0;
+            const pct = Number(order.masterPct) || 0;
+            const masterPay = Math.round(price * (pct / 100));
+            const netProfit = price - cost - masterPay;
+            const debt = Math.max(0, price - (Number(order.prepay) || 0));
+            return { price, cost, masterPay, netProfit, debt };
+        }
+
+        // --- 6. НАВИГАЦИЯ И ВАЛЮТА ---
+        function switchTab(tabId) {
+            state.currentTab = tabId;
+            document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.add('active');
+
+            // Подсветка кнопок навигации (десктоп и мобилка)
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.nav === tabId) {
+                    btn.className = 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow';
+                } else {
+                    btn.className = 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
+                }
+            });
+            document.querySelectorAll('.mob-nav-btn').forEach(btn => {
+                if (btn.dataset.nav === tabId) {
+                    btn.className = 'mob-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold text-blue-400 bg-blue-500/10';
+                } else {
+                    btn.className = 'mob-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-400';
+                }
+            });
+
+            // Обновляем нужный раздел
+            if (tabId === 'orders') renderOrders();
+            if (tabId === 'finance') renderFinance();
+            if (tabId === 'history') renderHistory();
+            if (tabId === 'add') renderServicePresets();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            lucide.createIcons();
+        }
+
+        function setCurrency(curr) {
+            state.currency = curr;
+            saveData();
+            updateCurrencyButtons();
+            recalcFormTotals();
+            if (state.currentTab === 'orders') renderOrders();
+            if (state.currentTab === 'finance') renderFinance();
+            if (state.currentTab === 'history') renderHistory();
+            if (state.currentTab === 'add') renderServicePresets();
+            showToast(`Валюта изменена на ${curr}`);
+        }
+
+        function updateCurrencyButtons() {
+            document.querySelectorAll('.curr-btn').forEach(btn => {
+                if (btn.dataset.curr === state.currency) {
+                    btn.className = 'curr-btn px-2 py-1 text-xs font-bold rounded-lg transition-colors bg-blue-600 text-white';
+                } else {
+                    btn.className = 'curr-btn px-2 py-1 text-xs font-semibold rounded-lg transition-colors text-slate-400 hover:text-white';
+                }
+            });
+        }
+
+        // --- 7. ВКЛАДКА 1: ЗАПИСИ / ЗАКАЗЫ ---
+        function renderStatusFilters() {
+            const filters = ['Все', ...STATUSES];
+            const container = document.getElementById('statusFilters');
+            container.innerHTML = filters.map(st => {
+                const count = st === 'Все' ? state.orders.length : state.orders.filter(o => o.status === st).length;
+                const active = state.statusFilter === st;
+                return `
+                    <button onclick="setStatusFilter('${st}')"
+                        class="px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap border transition-all flex items-center gap-1.5
+                        ${active ? 'bg-blue-600 text-white border-blue-500 shadow-lg shadow-blue-600/20' : 'bg-[#141923] text-slate-300 border-slate-800 hover:border-slate-700'}">
+                        ${st} <span class="px-1.5 py-0.5 rounded-md text-[10px] ${active ? 'bg-white/20' : 'bg-slate-800 text-slate-400'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function setStatusFilter(status) {
+            state.statusFilter = status;
+            renderOrders();
+        }
+
+        function renderOrders() {
+            renderStatusFilters();
+            const q = (document.getElementById('searchOrders')?.value || '').trim().toLowerCase();
+
+            const filtered = state.orders
+                .filter(o => state.statusFilter === 'Все' || o.status === state.statusFilter)
+                .filter(o => {
+                    if (!q) return true;
+                    const srvText = (o.services || []).map(s => s.name).join(' ').toLowerCase();
+                    return (
+                        (o.car || '').toLowerCase().includes(q) ||
+                        (o.plate || '').toLowerCase().includes(q) ||
+                        (o.client || '').toLowerCase().includes(q) ||
+                        (o.phone || '').toLowerCase().includes(q) ||
+                        srvText.includes(q)
+                    );
+                })
+                .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+
+            // Мини-сводка
+            const totalRev = filtered.reduce((acc, o) => acc + (Number(o.price) || 0), 0);
+            const totalProfit = filtered.reduce((acc, o) => acc + calcOrderEconomics(o).netProfit, 0);
+            document.getElementById('ordersSummaryBar').innerHTML = `
+                <div class="bg-[#141923] border border-slate-800/80 rounded-xl p-3">
+                    <p class="text-[11px] text-slate-400">Заказов</p>
+                    <p class="text-base sm:text-lg font-bold text-white mt-0.5">${filtered.length}</p>
+                </div>
+                <div class="bg-[#141923] border border-slate-800/80 rounded-xl p-3">
+                    <p class="text-[11px] text-slate-400">Сумма</p>
+                    <p class="text-base sm:text-lg font-bold text-blue-400 mt-0.5">${formatMoney(totalRev)}</p>
+                </div>
+                <div class="bg-[#141923] border border-slate-800/80 rounded-xl p-3">
+                    <p class="text-[11px] text-slate-400">Чист. прибыль</p>
+                    <p class="text-base sm:text-lg font-bold text-emerald-400 mt-0.5">${formatMoney(totalProfit)}</p>
+                </div>
+            `;
+
+            const listEl = document.getElementById('ordersList');
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="col-span-full bg-[#141923] border border-slate-800/80 rounded-2xl p-10 text-center">
+                        <i data-lucide="inbox" class="w-10 h-10 text-slate-600 mx-auto mb-2"></i>
+                        <p class="text-slate-300 font-medium">Записей не найдено</p>
+                        <p class="text-xs text-slate-500 mt-1">Попробуйте сбросить фильтр или добавьте новый заказ</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(order => {
+                const eco = calcOrderEconomics(order);
+                const statusClass = STATUS_STYLES[order.status] || STATUS_STYLES['Записан'];
+                const servicesHtml = (order.services || []).map(s =>
+                    `<span class="bg-[#0b0e14] border border-slate-800 text-slate-300 text-[11px] px-2 py-1 rounded-lg">${s.name}</span>`
+                ).join('');
+
+                const statusOptions = STATUSES.map(st =>
+                    `<option value="${st}" ${order.status === st ? 'selected' : ''}>${st}</option>`
+                ).join('');
+
+                return `
+                    <div class="bg-[#141923] border border-slate-800/90 hover:border-slate-700 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 transition-all">
+                        <!-- Верхняя строка: дата/время и статус -->
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-2 text-xs text-slate-400 mb-1">
+                                    <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${formatDateRu(order.date)}</span>
+                                    <span>•</span>
+                                    <span class="flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ${order.time}</span>
+                                </div>
+                                <h3 class="text-base sm:text-lg font-bold text-white leading-snug">${order.car}</h3>
+                                <div class="inline-block mt-1 px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs font-mono font-semibold text-slate-200 tracking-wider">
+                                    ${order.plate}
+                                </div>
+                            </div>
+
+                            <!-- Прямое переключение статуса -->
+                            <select onchange="changeOrderStatus('${order.id}', this.value)"
+                                class="text-xs font-semibold px-2.5 py-1.5 rounded-xl border focus:outline-none cursor-pointer ${statusClass}">
+                                ${statusOptions}
+                            </select>
+                        </div>
+
+                        <!-- Клиент и мастер -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 bg-[#0b0e14]/70 rounded-xl px-3 py-2 border border-slate-800/60">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="user" class="w-3.5 h-3.5 text-blue-400"></i>
+                                <span class="font-medium">${order.client}</span>
+                                <a href="tel:${order.phone}" class="text-slate-400 hover:text-blue-400 transition-colors">${order.phone}</a>
+                            </div>
+                            <div class="text-slate-400">
+                                Мастер: <span class="text-slate-200 font-medium">${order.master || 'Не назначен'}</span> (${order.masterPct || 0}%)
+                            </div>
+                        </div>
+
+                        <!-- Услуги -->
+                        <div class="flex flex-wrap gap-1.5">
+                            ${servicesHtml || '<span class="text-xs text-slate-500">Услуги не указаны</span>'}
+                        </div>
+
+                        ${order.comment ? `<p class="text-xs text-slate-400 italic border-l-2 border-slate-700 pl-2.5">${order.comment}</p>` : ''}
+
+                        <!-- Финансы карточки -->
+                        <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-800/80 text-xs">
+                            <div>
+                                <p class="text-slate-500">Цена</p>
+                                <p class="text-sm font-bold text-white mt-0.5">${formatMoney(eco.price)}</p>
+                            </div>
+                            <div>
+                                <p class="text-slate-500">Себест. мат.</p>
+                                <p class="text-sm font-semibold text-amber-400 mt-0.5">${formatMoney(eco.cost)}</p>
+                            </div>
+                            <div>
+                                <p class="text-slate-500">Чист. прибыль</p>
+                                <p class="text-sm font-bold text-emerald-400 mt-0.5">${formatMoney(eco.netProfit)}</p>
+                            </div>
+                        </div>
+
+                        <!-- Кнопки действий -->
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-800/60">
+                            <span class="text-[11px] ${eco.debt > 0 ? 'text-amber-400' : 'text-emerald-400'}">
+                                ${eco.debt > 0 ? `Остаток к оплате: ${formatMoney(eco.debt)}` : 'Оплачено полностью'}
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="editOrder('${order.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1 transition-colors">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Изменить
+                                </button>
+                                <button onclick="askDeleteOrder('${order.id}')" class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors" title="Удалить">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function changeOrderStatus(id, newStatus) {
+            const order = state.orders.find(o => o.id === id);
+            if (!order) return;
+            order.status = newStatus;
+            saveData();
+            renderOrders();
+            showToast(`Статус изменён на «${newStatus}»`);
+        }
+
+        // --- 8. ВКЛАДКА 2: ФОРМА ДОБАВЛЕНИЯ / РЕДАКТИРОВАНИЯ ---
+        function openNewOrderForm() {
+            resetOrderForm();
+            switchTab('add');
+        }
+
+        function resetOrderForm() {
+            document.getElementById('editOrderId').value = '';
+            document.getElementById('formTitle').textContent = 'Новая запись на детейлинг';
+            document.getElementById('saveOrderBtn').innerHTML = '<i data-lucide="check-circle-2" class="w-5 h-5"></i> Сохранить запись';
+
+            document.getElementById('fDate').value = getDateStr(0);
+            document.getElementById('fTime').value = '10:00';
+            document.getElementById('fCar').value = '';
+            document.getElementById('fPlate').value = '';
+            document.getElementById('fClient').value = '';
+            document.getElementById('fPhone').value = '';
+            document.getElementById('fMaster').value = '';
+            document.getElementById('fMasterPct').value = 30;
+            document.getElementById('fStatus').value = 'Записан';
+            document.getElementById('fComment').value = '';
+            document.getElementById('fPrice').value = 0;
+            document.getElementById('fCost').value = 0;
+            document.getElementById('fPrepay').value = 0;
+
+            state.selectedServices = [];
+            renderServicePresets();
+            renderSelectedServices();
+            recalcFormTotals();
+            lucide.createIcons();
+        }
+
+        function renderServicePresets() {
+            const grid = document.getElementById('servicePresetsGrid');
+            grid.innerHTML = SERVICE_PRESETS.map((srv, idx) => {
+                const isSelected = state.selectedServices.some(s => s.name === srv.name);
+                return `
+                    <button type="button" onclick="togglePresetService(${idx})"
+                        class="text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-2
+                        ${isSelected ? 'bg-blue-600/20 border-blue-500 text-white' : 'bg-[#0b0e14] border-slate-800 text-slate-300 hover:border-slate-600'}">
+                        <div>
+                            <div class="text-xs font-semibold">${srv.name}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">Себест: ${formatMoney(srv.cost)}</div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-xs font-bold ${isSelected ? 'text-blue-300' : 'text-emerald-400'}">${formatMoney(srv.price)}</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function togglePresetService(idx) {
+            const srv = SERVICE_PRESETS[idx];
+            const existingIndex = state.selectedServices.findIndex(s => s.name === srv.name);
+            if (existingIndex >= 0) {
+                state.selectedServices.splice(existingIndex, 1);
+            } else {
+                state.selectedServices.push({ ...srv });
+            }
+            applyServicesToInputs();
+            renderServicePresets();
+            renderSelectedServices();
+        }
+
+        function addCustomService() {
+            const nameEl = document.getElementById('customSrvName');
+            const priceEl = document.getElementById('customSrvPrice');
+            const costEl = document.getElementById('customSrvCost');
+
+            const name = nameEl.value.trim();
+            const price = Number(priceEl.value) || 0;
+            const cost = Number(costEl.value) || 0;
+            if (!name) return;
+
+            state.selectedServices.push({ name, price, cost });
+            nameEl.value = '';
+            priceEl.value = '';
+            costEl.value = '';
+
+            applyServicesToInputs();
+            renderSelectedServices();
+            showToast(`Услуга «${name}» добавлена`);
+        }
+
+        function removeSelectedService(idx) {
+            state.selectedServices.splice(idx, 1);
+            applyServicesToInputs();
+            renderServicePresets();
+            renderSelectedServices();
+        }
+
+        function renderSelectedServices() {
+            const container = document.getElementById('selectedServicesList');
+            if (state.selectedServices.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            container.innerHTML = state.selectedServices.map((s, idx) => `
+                <span class="inline-flex items-center gap-1.5 bg-blue-500/15 border border-blue-500/30 text-blue-200 text-xs px-2.5 py-1 rounded-lg">
+                    ${s.name}
+                    <button type="button" onclick="removeSelectedService(${idx})" class="hover:text-white font-bold">×</button>
+                </span>
+            `).join('');
+        }
+
+        function applyServicesToInputs() {
+            const sumPrice = state.selectedServices.reduce((acc, s) => acc + (Number(s.price) || 0), 0);
+            const sumCost = state.selectedServices.reduce((acc, s) => acc + (Number(s.cost) || 0), 0);
+            document.getElementById('fPrice').value = sumPrice;
+            document.getElementById('fCost').value = sumCost;
+            recalcFormTotals();
+        }
+
+        function recalcFormTotals() {
+            const price = Number(document.getElementById('fPrice').value) || 0;
+            const cost = Number(document.getElementById('fCost').value) || 0;
+            const pct = Number(document.getElementById('fMasterPct').value) || 0;
+            const prepay = Number(document.getElementById('fPrepay').value) || 0;
+
+            const masterPay = Math.round(price * (pct / 100));
+            const netProfit = price - cost - masterPay;
+            const debt = Math.max(0, price - prepay);
+
+            document.getElementById('calcPctLabel').textContent = pct;
+            document.getElementById('calcRevenue').textContent = formatMoney(price);
+            document.getElementById('calcCost').textContent = `-${formatMoney(cost)}`;
+            document.getElementById('calcMasterPay').textContent = `-${formatMoney(masterPay)}`;
+
+            const netEl = document.getElementById('calcNetProfit');
+            netEl.textContent = formatMoney(netProfit);
+            netEl.className = `text-lg font-extrabold ${netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            document.getElementById('calcDebt').textContent = formatMoney(debt);
+        }
+
+        function saveOrder(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editOrderId').value;
+
+            const orderData = {
+                id: editId || `ord-${Date.now()}`,
+                date: document.getElementById('fDate').value,
+                time: document.getElementById('fTime').value,
+                car: document.getElementById('fCar').value.trim(),
+                plate: document.getElementById('fPlate').value.trim().toUpperCase(),
+                client: document.getElementById('fClient').value.trim(),
+                phone: document.getElementById('fPhone').value.trim(),
+                services: [...state.selectedServices],
+                price: Number(document.getElementById('fPrice').value) || 0,
+                cost: Number(document.getElementById('fCost').value) || 0,
+                master: document.getElementById('fMaster').value.trim(),
+                masterPct: Number(document.getElementById('fMasterPct').value) || 0,
+                prepay: Number(document.getElementById('fPrepay').value) || 0,
+                status: document.getElementById('fStatus').value,
+                comment: document.getElementById('fComment').value.trim()
+            };
+
+            if (editId) {
+                const idx = state.orders.findIndex(o => o.id === editId);
+                if (idx >= 0) state.orders[idx] = orderData;
+                showToast('Запись обновлена');
+            } else {
+                state.orders.unshift(orderData);
+                showToast('Новая запись добавлена');
+            }
+
+            saveData();
+            resetOrderForm();
+            switchTab('orders');
+        }
+
+        function editOrder(id) {
+            const order = state.orders.find(o => o.id === id);
+            if (!order) return;
+
+            document.getElementById('editOrderId').value = order.id;
+            document.getElementById('formTitle').textContent = `Редактирование: ${order.car}`;
+            document.getElementById('saveOrderBtn').innerHTML = '<i data-lucide="save" class="w-5 h-5"></i> Сохранить изменения';
+
+            document.getElementById('fDate').value = order.date;
+            document.getElementById('fTime').value = order.time;
+            document.getElementById('fCar').value = order.car;
+            document.getElementById('fPlate').value = order.plate;
+            document.getElementById('fClient').value = order.client;
+            document.getElementById('fPhone').value = order.phone;
+            document.getElementById('fMaster').value = order.master || '';
+            document.getElementById('fMasterPct').value = order.masterPct ?? 30;
+            document.getElementById('fStatus').value = order.status;
+            document.getElementById('fComment').value = order.comment || '';
+            document.getElementById('fPrice').value = order.price;
+            document.getElementById('fCost').value = order.cost;
+            document.getElementById('fPrepay').value = order.prepay || 0;
+
+            state.selectedServices = [...(order.services || [])];
+            switchTab('add');
+            renderSelectedServices();
+            recalcFormTotals();
+            lucide.createIcons();
+        }
+
+        function askDeleteOrder(id) {
+            const order = state.orders.find(o => o.id === id);
+            if (!order) return;
+            document.getElementById('confirmModalText').textContent = `Удалить запись ${order.car} (${order.plate})?`;
+            pendingDeleteAction = () => {
+                state.orders = state.orders.filter(o => o.id !== id);
+                saveData();
+                renderOrders();
+                showToast('Запись удалена');
+            };
+            document.getElementById('confirmModal').classList.remove('hidden');
+            document.getElementById('confirmModal').classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            document.getElementById('confirmModal').classList.remove('flex');
+            pendingDeleteAction = null;
+        }
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+            if (pendingDeleteAction) pendingDeleteAction();
+            closeConfirmModal();
+        });
+
+        // --- 9. ВКЛАДКА 3: КАССА И ПРИБЫЛЬ ---
+        function setFinancePeriod(period) {
+            state.financePeriod = period;
+            renderFinance();
+        }
+
+        function isInPeriod(dateStr, period) {
+            if (period === 'all') return true;
+            const today = getDateStr(0);
+            if (period === 'today') return dateStr === today;
+
+            const d = new Date(dateStr + 'T00:00:00');
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            const diffDays = (now - d) / (1000 * 60 * 60 * 24);
+
+            if (period === 'week') return diffDays >= 0 && diffDays <= 7;
+            if (period === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+            return true;
+        }
+
+        function renderFinance() {
+            // Активная кнопка периода
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                if (btn.dataset.period === state.financePeriod) {
+                    btn.className = 'period-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors bg-blue-600 text-white';
+                } else {
+                    btn.className = 'period-btn px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors text-slate-400 hover:text-white';
+                }
+            });
+
+            const pOrders = state.orders.filter(o => isInPeriod(o.date, state.financePeriod));
+            const pExpenses = state.expenses.filter(e => isInPeriod(e.date, state.financePeriod));
+
+            const revenue = pOrders.reduce((s, o) => s + (Number(o.price) || 0), 0);
+            const matCost = pOrders.reduce((s, o) => s + (Number(o.cost) || 0), 0);
+            const masterPay = pOrders.reduce((s, o) => s + calcOrderEconomics(o).masterPay, 0);
+            const studioExpenses = pExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+            const netProfit = revenue - matCost - masterPay - studioExpenses;
+            const avgCheck = pOrders.length ? Math.round(revenue / pOrders.length) : 0;
+
+            // KPI карточки
+            document.getElementById('kpiGrid').innerHTML = `
+                <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-4">
+                    <div class="text-xs text-slate-400 flex items-center gap-1.5"><i data-lucide="trending-up" class="w-4 h-4 text-blue-400"></i> Выручка</div>
+                    <div class="text-lg sm:text-2xl font-extrabold text-white mt-1.5">${formatMoney(revenue)}</div>
+                </div>
+                <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-4">
+                    <div class="text-xs text-slate-400 flex items-center gap-1.5"><i data-lucide="badge-dollar-sign" class="w-4 h-4 text-emerald-400"></i> Чистая прибыль</div>
+                    <div class="text-lg sm:text-2xl font-extrabold ${netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'} mt-1.5">${formatMoney(netProfit)}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">С учётом доп. расходов</div>
+                </div>
+                <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-4">
+                    <div class="text-xs text-slate-400 flex items-center gap-1.5"><i data-lucide="droplets" class="w-4 h-4 text-amber-400"></i> Материалы</div>
+                    <div class="text-lg sm:text-2xl font-bold text-amber-400 mt-1.5">${formatMoney(matCost)}</div>
+                </div>
+                <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-4">
+                    <div class="text-xs text-slate-400 flex items-center gap-1.5"><i data-lucide="users" class="w-4 h-4 text-rose-400"></i> Выплаты мастерам</div>
+                    <div class="text-lg sm:text-2xl font-bold text-rose-400 mt-1.5">${formatMoney(masterPay)}</div>
+                </div>
+                <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-4">
+                    <div class="text-xs text-slate-400 flex items-center gap-1.5"><i data-lucide="receipt" class="w-4 h-4 text-indigo-400"></i> Средний чек</div>
+                    <div class="text-lg sm:text-2xl font-bold text-white mt-1.5">${formatMoney(avgCheck)}</div>
+                </div>
+                <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-4">
+                    <div class="text-xs text-slate-400 flex items-center gap-1.5"><i data-lucide="car" class="w-4 h-4 text-sky-400"></i> Количество авто</div>
+                    <div class="text-lg sm:text-2xl font-bold text-white mt-1.5">${pOrders.length}</div>
+                </div>
+            `;
+
+            // Прогресс-бары диаграммы
+            const base = Math.max(revenue, matCost + masterPay + studioExpenses, 1);
+            const bars = [
+                { label: 'Выручка', value: revenue, color: 'bg-blue-500', text: 'text-blue-400' },
+                { label: 'Чистая прибыль студии', value: Math.max(0, netProfit), color: 'bg-emerald-500', text: 'text-emerald-400' },
+                { label: 'Выплаты мастерам', value: masterPay, color: 'bg-rose-500', text: 'text-rose-400' },
+                { label: 'Себестоимость материалов', value: matCost, color: 'bg-amber-500', text: 'text-amber-400' },
+                { label: 'Доп. расходы студии', value: studioExpenses, color: 'bg-purple-500', text: 'text-purple-400' }
+            ];
+
+            document.getElementById('financeChart').innerHTML = bars.map(b => {
+                const pct = Math.round((b.value / base) * 100);
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300 font-medium">${b.label}</span>
+                            <span class="font-bold ${b.text}">${formatMoney(b.value)} (${pct}%)</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-[#0b0e14] rounded-full overflow-hidden border border-slate-800/80">
+                            <div class="${b.color} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Список доп. расходов
+            document.getElementById('expensesTotalBadge').textContent = `-${formatMoney(studioExpenses)}`;
+            const expListEl = document.getElementById('expensesList');
+            if (pExpenses.length === 0) {
+                expListEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Нет дополнительных расходов за выбранный период</p>`;
+            } else {
+                expListEl.innerHTML = pExpenses
+                    .sort((a, b) => b.date.localeCompare(a.date))
+                    .map(e => `
+                        <div class="flex items-center justify-between gap-2 bg-[#0b0e14] border border-slate-800/80 rounded-xl px-3 py-2.5">
+                            <div>
+                                <div class="text-xs font-semibold text-slate-200">${e.category}</div>
+                                <div class="text-[11px] text-slate-500">${formatDateRu(e.date)}${e.note ? ` • ${e.note}` : ''}</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-rose-400">-${formatMoney(e.amount)}</span>
+                                <button onclick="deleteExpense('${e.id}')" class="text-slate-500 hover:text-rose-400 transition-colors p-1">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function addExpense(e) {
+            e.preventDefault();
+            const exp = {
+                id: `exp-${Date.now()}`,
+                date: document.getElementById('expDate').value,
+                category: document.getElementById('expCat').value,
+                amount: Number(document.getElementById('expAmount').value) || 0,
+                note: document.getElementById('expNote').value.trim()
+            };
+            state.expenses.unshift(exp);
+            saveData();
+            document.getElementById('expAmount').value = '';
+            document.getElementById('expNote').value = '';
+            renderFinance();
+            showToast('Расход записан');
+        }
+
+        function deleteExpense(id) {
+            state.expenses = state.expenses.filter(e => e.id !== id);
+            saveData();
+            renderFinance();
+            showToast('Расход удалён');
+        }
+
+        function exportToCSV() {
+            const headers = ['ID', 'Дата', 'Время', 'Авто', 'Госномер', 'Клиент', 'Телефон', 'Услуги', 'Мастер', 'Статус', 'Цена', 'Себестоимость', 'Выплата мастеру', 'Чистая прибыль', 'Предоплата', 'Комментарий'];
+            const rows = state.orders.map(o => {
+                const eco = calcOrderEconomics(o);
+                const srvs = (o.services || []).map(s => s.name).join(' + ');
+                return [
+                    o.id, o.date, o.time, o.car, o.plate, o.client, o.phone, srvs, o.master, o.status,
+                    eco.price, eco.cost, eco.masterPay, eco.netProfit, o.prepay || 0, o.comment || ''
+                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `detailing_crm_${getDateStr(0)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('CSV-файл скачан');
+        }
+
+        // --- 10. ВКЛАДКА 4: ИСТОРИЯ АВТО ---
+        function renderHistory() {
+            const q = (document.getElementById('searchHistory')?.value || '').trim().toLowerCase();
+            const map = {};
+
+            state.orders.forEach(o => {
+                const key = (o.plate || o.car).trim().toUpperCase();
+                if (!map[key]) {
+                    map[key] = {
+                        plate: o.plate,
+                        car: o.car,
+                        client: o.client,
+                        phone: o.phone,
+                        totalSpent: 0,
+                        visits: []
+                    };
+                }
+                map[key].totalSpent += Number(o.price) || 0;
+                map[key].visits.push(o);
+            });
+
+            const cars = Object.values(map)
+                .filter(c => !q || c.plate.toLowerCase().includes(q) || c.car.toLowerCase().includes(q) || c.client.toLowerCase().includes(q))
+                .sort((a, b) => b.totalSpent - a.totalSpent);
+
+            const container = document.getElementById('historyList');
+            if (cars.length === 0) {
+                container.innerHTML = `<div class="col-span-full bg-[#141923] border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">Автомобили не найдены</div>`;
+                return;
+            }
+
+            container.innerHTML = cars.map(c => `
+                <div class="bg-[#141923] border border-slate-800/80 rounded-2xl p-5 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-bold text-white">${c.car}</h3>
+                            <span class="inline-block mt-1 px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs font-mono text-slate-200">${c.plate}</span>
+                            <p class="text-xs text-slate-400 mt-1.5">${c.client} • ${c.phone}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[11px] text-slate-400">Оставлено всего</p>
+                            <p class="text-base font-extrabold text-emerald-400">${formatMoney(c.totalSpent)}</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Визитов: ${c.visits.length}</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 pt-3 border-t border-slate-800/80">
+                        ${c.visits.sort((a, b) => b.date.localeCompare(a.date)).map(v => `
+                            <div class="bg-[#0b0e14] rounded-xl p-2.5 border border-slate-800/70 flex items-start justify-between gap-2 text-xs">
+                                <div>
+                                    <div class="font-medium text-slate-200">${formatDateRu(v.date)} <span class="text-slate-500">• ${v.status}</span></div>
+                                    <div class="text-slate-400 mt-0.5">${(v.services || []).map(s => s.name).join(', ') || 'Услуги не указаны'}</div>
+                                </div>
+                                <span class="font-semibold text-white shrink-0">${formatMoney(v.price)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- 11. ТОСТ-УВЕДОМЛЕНИЕ ---
+        let toastTimer;
+        function showToast(text) {
+            const el = document.getElementById('toast');
+            document.getElementById('toastText').textContent = text;
+            el.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-[-10px]');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.add('opacity-0', 'pointer-events-none', 'translate-y-[-10px]');
+            }, 2200);
+        }
+
+        // --- 12. ЗАПУСК ПРИЛОЖЕНИЯ ---
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            updateCurrencyButtons();
+            document.getElementById('expDate').value = getDateStr(0);
+            resetOrderForm();
+            switchTab('orders');
+        });
+    </script>
+</body>
+</html>
